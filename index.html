@@ -250,7 +250,8 @@ async function startRec(){
   try{rec=new MediaRecorder(src,type?{mimeType:type,videoBitsPerSecond:6e6}:undefined)}catch(e){rec=new MediaRecorder(src)}
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   rec.onstop=done;
-  rec.start(1000);
+  // בלי חלוקה לחתיכות: עם timeslice כרום כותב MP4 שאורכו 0 בכותרת, והנגן מציג רק את השניות הראשונות
+  rec.start();
   $('rec').classList.add('on');$('time').style.display='block';
   t0=Date.now();timer=setInterval(()=>$('time').textContent=fmt(Math.floor((Date.now()-t0)/1000)),500);
   if(S.auto)setPlay(true);
