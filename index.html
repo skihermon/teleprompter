@@ -161,16 +161,17 @@ function layout(){
   b.classList.toggle('camRight',!vl&&ot==='landscape-secondary');
 }
 function startY(){return prompt.clientHeight*0.35}
+// סוף הטקסט: השורה האחרונה נעצרת על קו הקריאה ולא נעלמת מהפס
+function minY(){return startY()-roll.scrollHeight+S.fs*1.35}
 function setY(v){
-  const max=roll.scrollHeight;
-  y=Math.max(-max+20,Math.min(startY(),v));
+  y=Math.max(minY(),Math.min(startY(),v));
   roll.style.transform='translateY('+y+'px)';
 }
 function frame(t){
   if(playing){
     const dt=last?(t-last)/1000:0;
     setY(y-S.spd*dt);
-    if(y<=-roll.scrollHeight+20){setPlay(false)}
+    if(y<=minY()+0.5){setPlay(false)}
   }
   last=t;requestAnimationFrame(frame);
 }
