@@ -49,15 +49,20 @@ input[type=range]{flex:1;height:44px;accent-color:var(--red)}
 #start h1{font-size:40px;line-height:1.05}
 #start p{font-size:17px;color:#bbb;max-width:30em}
 @media (prefers-reduced-motion:reduce){#rec i{transition:none}}
-/* מצב רוחב: פקדי ההקלטה עוברים לטור בצד ימין, הכפתורים הקטנים לשורה משמאל */
+/* מצב רוחב: הטקסט בעמודה בצד שמאל, הצד של המצלמה הקדמית. פקדי ההקלטה בטור בצד ימין.
+   אם הטלפון מסובב הפוך (המצלמה מימין), מחליפים צדדים עם המחלקה camRight */
 @media (orientation:landscape){
-  #prompt{right:calc(96px + env(safe-area-inset-right));padding-top:0}
-  #roll{left:calc(4vw + env(safe-area-inset-left));right:4vw}
+  #prompt{top:0;bottom:0;left:0;right:auto;width:var(--pw,45vw);height:auto;padding:0 0 0 env(safe-area-inset-left);background:linear-gradient(90deg,#000 0,rgba(0,0,0,.82) 75%,rgba(0,0,0,0))}
+  #roll{left:calc(16px + env(safe-area-inset-left));right:28px}
   #bar{top:0;bottom:0;left:auto;right:0;flex-direction:column;justify-content:center;gap:16px;padding:8px calc(12px + env(safe-area-inset-right)) 8px 12px;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.7) 40%)}
-  #side{flex-direction:row;left:calc(8px + env(safe-area-inset-left))}
-  #time{right:calc(104px + env(safe-area-inset-right))}
+  #side{top:8px;left:calc(var(--pw,45vw) + 8px)}
+  #time{top:8px;right:calc(104px + env(safe-area-inset-right))}
   #count{font-size:110px}
   #saved video{max-height:60vh}
+  .camRight #prompt{left:auto;right:0;padding:0 env(safe-area-inset-right) 0 0;background:linear-gradient(270deg,#000 0,rgba(0,0,0,.82) 75%,rgba(0,0,0,0))}
+  .camRight #bar{right:auto;left:0;padding:8px 12px 8px calc(12px + env(safe-area-inset-left));background:linear-gradient(270deg,rgba(0,0,0,0),rgba(0,0,0,.7) 40%)}
+  .camRight #side{left:auto;right:calc(var(--pw,45vw) + 8px)}
+  .camRight #time{right:auto;left:calc(104px + env(safe-area-inset-left))}
 }
 </style>
 </head>
@@ -97,7 +102,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--red)}
   <h2>הגדרות</h2>
   <div class="row"><label for="spd">מהירות</label><input type="range" id="spd" min="10" max="200" step="5"><span class="val" id="spdV"></span></div>
   <div class="row"><label for="fs">גודל אות</label><input type="range" id="fs" min="22" max="72" step="2"><span class="val" id="fsV"></span></div>
-  <div class="row"><label for="ph">גובה הפס</label><input type="range" id="ph" min="20" max="70" step="2"><span class="val" id="phV"></span></div>
+  <div class="row"><label for="ph">גודל הפס</label><input type="range" id="ph" min="20" max="70" step="2"><span class="val" id="phV"></span></div>
   <div class="row"><label for="cd">ספירה לאחור</label><input type="range" id="cd" min="0" max="10" step="1"><span class="val" id="cdV"></span></div>
   <div class="row"><label for="autoScroll">גלילה עם ההקלטה</label><input type="checkbox" id="autoScroll" style="width:28px;height:28px;accent-color:var(--red)"></div>
   <div class="row"><label for="camSel">מצלמה</label>
@@ -132,6 +137,9 @@ function apply(){
   roll.textContent=S.text;
   roll.style.fontSize=S.fs+'px';
   document.documentElement.style.setProperty('--ph',S.ph+'vh');
+  document.documentElement.style.setProperty('--pw',S.ph+'vw');
+  const ot=screen.orientation&&screen.orientation.type||'';
+  document.body.classList.toggle('camRight',ot==='landscape-secondary');
   $('spd').value=S.spd;$('spdV').textContent=S.spd;
   $('fs').value=S.fs;$('fsV').textContent=S.fs;
   $('ph').value=S.ph;$('phV').textContent=S.ph+'%';
@@ -175,14 +183,15 @@ async function lockTo(o){
 async function setOrient(o,quiet){
   S.orient=o;save();apply();
   if(o==='auto'){try{screen.orientation.unlock()}catch(e){}return}
-  try{await lockTo(o)}catch(e){if(!quiet)toast(o==='landscape'?'סובב את הטלפון לרוחב':'סובב את הטלפון לעמידה')}
+  // landscape-primary באנדרואיד = החלק העליון של הטלפון (והמצלמה) בצד שמאל
+  try{await lockTo(o==='landscape'?'landscape-primary':o)}catch(e){if(!quiet)toast(o==='landscape'?'סובב את הטלפון לרוחב':'סובב את הטלפון לעמידה')}
 }
 // כשהטלפון מסתובב, פותחים את המצלמה מחדש ביחס הנכון. לא באמצע הקלטה.
 let rotT=null;
 function onRotate(){
   clearTimeout(rotT);
   rotT=setTimeout(async()=>{
-    setY(y);
+    apply();
     if(stream&&!recording()&&camLand!==isLand()){try{await openCam()}catch(e){toast('לא הצלחתי לפתוח מחדש את המצלמה')}}
   },350);
 }
