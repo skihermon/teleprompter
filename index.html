@@ -50,20 +50,21 @@ input[type=range]{flex:1;height:44px;accent-color:var(--red)}
 #start p{font-size:17px;color:#bbb;max-width:30em}
 @media (prefers-reduced-motion:reduce){#rec i{transition:none}}
 /* מצב רוחב: הטקסט בעמודה בצד שמאל, הצד של המצלמה הקדמית. פקדי ההקלטה בטור בצד ימין.
-   אם הטלפון מסובב הפוך (המצלמה מימין), מחליפים צדדים עם המחלקה camRight */
-@media (orientation:landscape){
-  #prompt{top:0;bottom:0;left:0;right:auto;width:var(--pw,45vw);height:auto;padding:0 0 0 env(safe-area-inset-left);background:linear-gradient(90deg,#000 0,rgba(0,0,0,.82) 75%,rgba(0,0,0,0))}
-  #roll{left:calc(16px + env(safe-area-inset-left));right:28px}
-  #bar{top:0;bottom:0;left:auto;right:0;flex-direction:column;justify-content:center;gap:16px;padding:8px calc(12px + env(safe-area-inset-right)) 8px 12px;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.7) 40%)}
-  #side{top:8px;left:calc(var(--pw,45vw) + 8px)}
-  #time{top:8px;right:calc(104px + env(safe-area-inset-right))}
-  #count{font-size:110px}
-  #saved video{max-height:60vh}
-  .camRight #prompt{left:auto;right:0;padding:0 env(safe-area-inset-right) 0 0;background:linear-gradient(270deg,#000 0,rgba(0,0,0,.82) 75%,rgba(0,0,0,0))}
-  .camRight #bar{right:auto;left:0;padding:8px 12px 8px calc(12px + env(safe-area-inset-left));background:linear-gradient(270deg,rgba(0,0,0,0),rgba(0,0,0,.7) 40%)}
-  .camRight #side{left:auto;right:calc(var(--pw,45vw) + 8px)}
-  .camRight #time{right:auto;left:calc(104px + env(safe-area-inset-left))}
-}
+   המחלקה land נקבעת ב-JS לפי צורת המסגרת #app. camRight = הטלפון מסובב הפוך, המצלמה מימין.
+   vland = נבחר רוחב אבל המסך לא הסתובב (סיבוב אוטומטי כבוי): מסובבים את #app ב-CSS */
+#app{position:fixed;inset:0;overflow:hidden}
+.vland #app{inset:auto;top:0;left:0;width:var(--aw);height:var(--ah);transform-origin:0 0;transform:translateX(var(--ah)) rotate(90deg)}
+.land #prompt{top:0;bottom:0;left:0;right:auto;width:var(--pw);height:auto;padding:0 0 0 env(safe-area-inset-left);background:linear-gradient(90deg,#000 0,rgba(0,0,0,.82) 75%,rgba(0,0,0,0))}
+.land #roll{left:calc(16px + env(safe-area-inset-left));right:28px}
+.land #bar{top:0;bottom:0;left:auto;right:0;flex-direction:column;justify-content:center;gap:16px;padding:8px calc(12px + env(safe-area-inset-right)) 8px 12px;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.7) 40%)}
+.land #side{top:8px;left:calc(var(--pw) + 8px)}
+.land #time{top:8px;right:calc(104px + env(safe-area-inset-right))}
+.land #count{font-size:110px}
+.land #saved video{max-height:60%}
+.land.camRight #prompt{left:auto;right:0;padding:0 env(safe-area-inset-right) 0 0;background:linear-gradient(270deg,#000 0,rgba(0,0,0,.82) 75%,rgba(0,0,0,0))}
+.land.camRight #bar{right:auto;left:0;padding:8px 12px 8px calc(12px + env(safe-area-inset-left));background:linear-gradient(270deg,rgba(0,0,0,0),rgba(0,0,0,.7) 40%)}
+.land.camRight #side{left:auto;right:calc(var(--pw) + 8px)}
+.land.camRight #time{right:auto;left:calc(104px + env(safe-area-inset-left))}
 </style>
 </head>
 <body>
@@ -75,6 +76,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--red)}
 </div>
 
 <video id="cam" autoplay playsinline muted></video>
+<div id="app">
 <div id="prompt"><div id="roll"></div><div id="guide"></div></div>
 <div id="time">00:00</div>
 <div id="side">
@@ -122,6 +124,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--red)}
   <a class="btn" id="dl" style="background:var(--red);text-decoration:none;height:52px">שמירה לטלפון</a>
   <button class="btn" id="again" style="height:52px">הקלטה חדשה</button>
 </div>
+</div>
 
 <script>
 {
@@ -136,16 +139,26 @@ const roll=$('roll'),prompt=$('prompt');
 function apply(){
   roll.textContent=S.text;
   roll.style.fontSize=S.fs+'px';
-  document.documentElement.style.setProperty('--ph',S.ph+'vh');
-  document.documentElement.style.setProperty('--pw',S.ph+'vw');
-  const ot=screen.orientation&&screen.orientation.type||'';
-  document.body.classList.toggle('camRight',ot==='landscape-secondary');
+  layout();
   $('spd').value=S.spd;$('spdV').textContent=S.spd;
   $('fs').value=S.fs;$('fsV').textContent=S.fs;
   $('ph').value=S.ph;$('phV').textContent=S.ph+'%';
   $('cd').value=S.cd;$('cdV').textContent=S.cd;
   $('autoScroll').checked=S.auto;$('camSel').value=S.cam;$('oriSel').value=S.orient;
   setY(y);
+}
+// vland: נבחר רוחב, אבל המסך נשאר עומד (סיבוב אוטומטי כבוי או שהנעילה נכשלה)
+const vland=()=>S.orient==='landscape'&&innerWidth<innerHeight;
+function layout(){
+  const vl=vland(),b=document.body,ds=document.documentElement.style;
+  const W=vl?innerHeight:innerWidth,H=vl?innerWidth:innerHeight;
+  b.classList.toggle('vland',vl);
+  b.classList.toggle('land',W>H);
+  ds.setProperty('--aw',W+'px');ds.setProperty('--ah',H+'px');
+  ds.setProperty('--ph',Math.round(H*S.ph/100)+'px');
+  ds.setProperty('--pw',Math.round(W*S.ph/100)+'px');
+  const ot=screen.orientation&&screen.orientation.type||'';
+  b.classList.toggle('camRight',!vl&&ot==='landscape-secondary');
 }
 function startY(){return prompt.clientHeight*0.35}
 function setY(v){
@@ -184,7 +197,7 @@ async function setOrient(o,quiet){
   S.orient=o;save();apply();
   if(o==='auto'){try{screen.orientation.unlock()}catch(e){}return}
   // landscape-primary באנדרואיד = החלק העליון של הטלפון (והמצלמה) בצד שמאל
-  try{await lockTo(o==='landscape'?'landscape-primary':o)}catch(e){if(!quiet)toast(o==='landscape'?'סובב את הטלפון לרוחב':'סובב את הטלפון לעמידה')}
+  try{await lockTo(o==='landscape'?'landscape-primary':o)}catch(e){if(!quiet&&o==='portrait'&&innerWidth>innerHeight)toast('סובב את הטלפון לעמידה')}
 }
 // כשהטלפון מסתובב, פותחים את המצלמה מחדש ביחס הנכון. לא באמצע הקלטה.
 let rotT=null;
@@ -213,6 +226,19 @@ async function countdown(n){
   for(let i=n;i>0;i--){c.textContent=i;await new Promise(r=>setTimeout(r,1000))}
   c.style.display='none';
 }
+// במצב vland המצלמה עדיין שולחת תמונה עומדת, אז מסובבים אותה דרך canvas כדי שהסרטון ייצא ברוחב וישר
+let rotRaf=0;
+function recSource(){
+  if(!vland())return stream;
+  const v=$('cam'),c=document.createElement('canvas'),ctx=c.getContext('2d');
+  c.width=v.videoHeight||1920;c.height=v.videoWidth||1080;
+  const draw=()=>{
+    if(v.videoWidth){ctx.setTransform(0,1,-1,0,c.width,0);ctx.drawImage(v,0,0,c.height,c.width)}
+    rotRaf=requestAnimationFrame(draw);
+  };
+  draw();
+  return new MediaStream([...c.captureStream(30).getVideoTracks(),...stream.getAudioTracks()]);
+}
 async function startRec(){
   if(!stream){toast('המצלמה לא פעילה');return}
   setY(startY());setPlay(false);
@@ -220,7 +246,8 @@ async function startRec(){
   if(S.orient==='auto'&&document.fullscreenElement){try{await screen.orientation.lock(isLand()?'landscape':'portrait')}catch(e){}}
   await countdown(+S.cd);
   const type=pickType();chunks=[];
-  try{rec=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:6e6}:undefined)}catch(e){rec=new MediaRecorder(stream)}
+  const src=recSource();
+  try{rec=new MediaRecorder(src,type?{mimeType:type,videoBitsPerSecond:6e6}:undefined)}catch(e){rec=new MediaRecorder(src)}
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   rec.onstop=done;
   rec.start(1000);
@@ -228,7 +255,7 @@ async function startRec(){
   t0=Date.now();timer=setInterval(()=>$('time').textContent=fmt(Math.floor((Date.now()-t0)/1000)),500);
   if(S.auto)setPlay(true);
 }
-function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();setPlay(false);clearInterval(timer);$('rec').classList.remove('on');$('time').style.display='none';if(S.orient==='auto'){try{screen.orientation.unlock()}catch(e){}}}
+function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();cancelAnimationFrame(rotRaf);setPlay(false);clearInterval(timer);$('rec').classList.remove('on');$('time').style.display='none';if(S.orient==='auto'){try{screen.orientation.unlock()}catch(e){}}}
 function done(){
   const type=(rec.mimeType||'video/webm').split(';')[0];
   const blob=new Blob(chunks,{type});
@@ -248,8 +275,10 @@ $('faster').onclick=()=>{S.spd=Math.min(200,S.spd+5);save();apply();toast('מה�
 $('top').onclick=()=>{setPlay(false);setY(startY())};
 
 let drag=null,moved=false;
-prompt.addEventListener('pointerdown',e=>{drag={y:e.clientY,start:y};moved=false;prompt.setPointerCapture(e.pointerId)});
-prompt.addEventListener('pointermove',e=>{if(!drag)return;const d=e.clientY-drag.y;if(Math.abs(d)>6)moved=true;if(moved)setY(drag.start+d)});
+// במצב vland "למעלה" על המסך הוא ציר X של המכשיר
+const py=e=>vland()?-e.clientX:e.clientY;
+prompt.addEventListener('pointerdown',e=>{drag={y:py(e),start:y};moved=false;prompt.setPointerCapture(e.pointerId)});
+prompt.addEventListener('pointermove',e=>{if(!drag)return;const d=py(e)-drag.y;if(Math.abs(d)>6)moved=true;if(moved)setY(drag.start+d)});
 prompt.addEventListener('pointerup',()=>{if(drag&&!moved)setPlay(!playing);drag=null});
 
 $('edit').onclick=()=>{setPlay(false);$('txt').value=S.text;$('editSheet').classList.add('open')};
@@ -260,7 +289,7 @@ for(const [id,k] of [['spd','spd'],['fs','fs'],['ph','ph'],['cd','cd']])$(id).on
 $('autoScroll').onchange=e=>{S.auto=e.target.checked;save()};
 $('camSel').onchange=async e=>{S.cam=e.target.value;save();try{await openCam()}catch(err){toast('לא הצלחתי להחליף מצלמה')}};
 $('oriSel').onchange=e=>setOrient(e.target.value);
-$('rot').onclick=()=>{if(recording()){toast('אי אפשר לסובב באמצע הקלטה');return}setOrient(isLand()?'portrait':'landscape')};
+$('rot').onclick=()=>{if(recording()){toast('אי אפשר לסובב באמצע הקלטה');return}setOrient(document.body.classList.contains('land')?'portrait':'landscape')};
 addEventListener('resize',onRotate);
 if(screen.orientation)screen.orientation.addEventListener('change',onRotate);
 
