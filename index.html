@@ -49,6 +49,16 @@ input[type=range]{flex:1;height:44px;accent-color:var(--red)}
 #start h1{font-size:40px;line-height:1.05}
 #start p{font-size:17px;color:#bbb;max-width:30em}
 @media (prefers-reduced-motion:reduce){#rec i{transition:none}}
+/* מצב רוחב: פקדי ההקלטה עוברים לטור בצד ימין, הכפתורים הקטנים לשורה משמאל */
+@media (orientation:landscape){
+  #prompt{right:calc(96px + env(safe-area-inset-right));padding-top:0}
+  #roll{left:calc(4vw + env(safe-area-inset-left));right:4vw}
+  #bar{top:0;bottom:0;left:auto;right:0;flex-direction:column;justify-content:center;gap:16px;padding:8px calc(12px + env(safe-area-inset-right)) 8px 12px;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.7) 40%)}
+  #side{flex-direction:row;left:calc(8px + env(safe-area-inset-left))}
+  #time{right:calc(104px + env(safe-area-inset-right))}
+  #count{font-size:110px}
+  #saved video{max-height:60vh}
+}
 </style>
 </head>
 <body>
@@ -67,6 +77,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--red)}
   <button class="btn" id="slower" aria-label="לאט יותר">−</button>
   <button class="btn" id="faster" aria-label="מהר יותר">+</button>
   <button class="btn" id="top" aria-label="חזרה להתחלה">⤒</button>
+  <button class="btn" id="rot" aria-label="החלפה בין מצב עומד למצב רוחב">⟳</button>
 </div>
 <div id="bar">
   <button class="btn" id="edit">טקסט</button>
@@ -93,6 +104,10 @@ input[type=range]{flex:1;height:44px;accent-color:var(--red)}
     <select id="camSel" style="flex:1;height:44px;font-size:16px;background:#000;color:#fff;border:1px solid #333;border-radius:10px;padding:0 8px">
       <option value="user">קדמית</option><option value="environment">אחורית</option>
     </select></div>
+  <div class="row"><label for="oriSel">כיוון מסך</label>
+    <select id="oriSel" style="flex:1;height:44px;font-size:16px;background:#000;color:#fff;border:1px solid #333;border-radius:10px;padding:0 8px">
+      <option value="auto">אוטומטי (לפי סיבוב הטלפון)</option><option value="portrait">עומד</option><option value="landscape">רוחב</option>
+    </select></div>
   <div class="actions"><button class="btn main" id="setDone">סגירה</button></div>
 </div>
 
@@ -106,7 +121,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--red)}
 <script>
 {
 const $=id=>document.getElementById(id);
-const DEF={text:"כאן נכנס הטקסט של העדכון.\n\nלוחצים על 'טקסט' למטה, מדביקים, ושומרים.\n\nהטקסט רץ בפס העליון, ליד המצלמה, כך שהמבט נשאר על העדשה.\n\nלחיצה על הטקסט עוצרת וממשיכה את הגלילה. גרירה מזיזה אותו ידנית.",spd:45,fs:38,ph:38,cd:3,auto:true,cam:"user"};
+const DEF={text:"כאן נכנס הטקסט של העדכון.\n\nלוחצים על 'טקסט' למטה, מדביקים, ושומרים.\n\nהטקסט רץ בפס העליון, ליד המצלמה, כך שהמבט נשאר על העדשה.\n\nלחיצה על הטקסט עוצרת וממשיכה את הגלילה. גרירה מזיזה אותו ידנית.",spd:45,fs:38,ph:38,cd:3,auto:true,cam:"user",orient:"auto"};
 let S={...DEF};
 try{S={...DEF,...JSON.parse(localStorage.getItem('tp')||'{}')}}catch(e){}
 const save=()=>{try{localStorage.setItem('tp',JSON.stringify(S))}catch(e){}};
@@ -121,7 +136,7 @@ function apply(){
   $('fs').value=S.fs;$('fsV').textContent=S.fs;
   $('ph').value=S.ph;$('phV').textContent=S.ph+'%';
   $('cd').value=S.cd;$('cdV').textContent=S.cd;
-  $('autoScroll').checked=S.auto;$('camSel').value=S.cam;
+  $('autoScroll').checked=S.auto;$('camSel').value=S.cam;$('oriSel').value=S.orient;
   setY(y);
 }
 function startY(){return prompt.clientHeight*0.35}
@@ -141,16 +156,41 @@ function frame(t){
 function setPlay(v){playing=v;$('play').textContent=v?'❚❚':'▶';last=0}
 function toast(s,ms=2200){const m=$('msg');m.textContent=s;m.style.display='block';clearTimeout(m._t);m._t=setTimeout(()=>m.style.display='none',ms)}
 
+const isLand=()=>innerWidth>innerHeight;
+let camLand=null;
 async function openCam(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.cam,width:{ideal:1080},height:{ideal:1920}},audio:{echoCancellation:true,noiseSuppression:true}});
+  camLand=isLand();
+  const w=camLand?1920:1080,h=camLand?1080:1920;
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.cam,width:{ideal:w},height:{ideal:h}},audio:{echoCancellation:true,noiseSuppression:true}});
   const v=$('cam');v.srcObject=stream;v.style.transform=S.cam==='user'?'scaleX(-1)':'none';
+}
+const recording=()=>rec&&rec.state==='recording';
+// נעילת כיוון: באנדרואיד עובדת רק במסך מלא, ולכן נכנסים למסך מלא קודם
+async function lockTo(o){
+  if(!screen.orientation||!screen.orientation.lock)throw 0;
+  if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'});
+  await screen.orientation.lock(o);
+}
+async function setOrient(o,quiet){
+  S.orient=o;save();apply();
+  if(o==='auto'){try{screen.orientation.unlock()}catch(e){}return}
+  try{await lockTo(o)}catch(e){if(!quiet)toast(o==='landscape'?'סובב את הטלפון לרוחב':'סובב את הטלפון לעמידה')}
+}
+// כשהטלפון מסתובב, פותחים את המצלמה מחדש ביחס הנכון. לא באמצע הקלטה.
+let rotT=null;
+function onRotate(){
+  clearTimeout(rotT);
+  rotT=setTimeout(async()=>{
+    setY(y);
+    if(stream&&!recording()&&camLand!==isLand()){try{await openCam()}catch(e){toast('לא הצלחתי לפתוח מחדש את המצלמה')}}
+  },350);
 }
 async function keepAwake(){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('start').style.display==='none')keepAwake()});
 
 $('go').onclick=async()=>{
-  try{await openCam();$('start').style.display='none';keepAwake();apply();setY(startY())}
+  try{await openCam();$('start').style.display='none';keepAwake();apply();setY(startY());if(S.orient!=='auto')setOrient(S.orient,true)}
   catch(e){$('err').textContent='אין גישה למצלמה. צריך לאשר מצלמה ומיקרופון לדף הזה בדפדפן, ולנסות שוב.'}
 };
 
@@ -167,6 +207,8 @@ async function countdown(n){
 async function startRec(){
   if(!stream){toast('המצלמה לא פעילה');return}
   setY(startY());setPlay(false);
+  // במצב אוטומטי נועלים את הכיוון הנוכחי לזמן ההקלטה, כדי שסיבוב לא ישבור את הסרטון
+  if(S.orient==='auto'&&document.fullscreenElement){try{await screen.orientation.lock(isLand()?'landscape':'portrait')}catch(e){}}
   await countdown(+S.cd);
   const type=pickType();chunks=[];
   try{rec=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:6e6}:undefined)}catch(e){rec=new MediaRecorder(stream)}
@@ -177,7 +219,7 @@ async function startRec(){
   t0=Date.now();timer=setInterval(()=>$('time').textContent=fmt(Math.floor((Date.now()-t0)/1000)),500);
   if(S.auto)setPlay(true);
 }
-function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();setPlay(false);clearInterval(timer);$('rec').classList.remove('on');$('time').style.display='none'}
+function stopRec(){if(rec&&rec.state!=='inactive')rec.stop();setPlay(false);clearInterval(timer);$('rec').classList.remove('on');$('time').style.display='none';if(S.orient==='auto'){try{screen.orientation.unlock()}catch(e){}}}
 function done(){
   const type=(rec.mimeType||'video/webm').split(';')[0];
   const blob=new Blob(chunks,{type});
@@ -208,7 +250,10 @@ $('setDone').onclick=()=>$('setSheet').classList.remove('open');
 for(const [id,k] of [['spd','spd'],['fs','fs'],['ph','ph'],['cd','cd']])$(id).oninput=e=>{S[k]=+e.target.value;save();apply()};
 $('autoScroll').onchange=e=>{S.auto=e.target.checked;save()};
 $('camSel').onchange=async e=>{S.cam=e.target.value;save();try{await openCam()}catch(err){toast('לא הצלחתי להחליף מצלמה')}};
-addEventListener('resize',()=>setY(y));
+$('oriSel').onchange=e=>setOrient(e.target.value);
+$('rot').onclick=()=>{if(recording()){toast('אי אפשר לסובב באמצע הקלטה');return}setOrient(isLand()?'portrait':'landscape')};
+addEventListener('resize',onRotate);
+if(screen.orientation)screen.orientation.addEventListener('change',onRotate);
 
 if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('err').textContent='הדפדפן הזה לא תומך במצלמה. מומלץ לפתוח ב-Chrome.'}
 apply();requestAnimationFrame(frame);
